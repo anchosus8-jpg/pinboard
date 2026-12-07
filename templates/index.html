@@ -37,48 +37,84 @@
     </section>
 
     <main class="gallery-container">
-        <div class="masonry-grid" id="grid"></div>
+        <div class="masonry-grid" id="grid" aria-live="polite"></div>
     </main>
 
     <script>
         let searchTimeout = null;
 
         async function fetchPins(query = '') {
-            const response = await fetch(`/api/pins?q=${encodeURIComponent(query)}`);
-            const pins = await response.json();
-            renderGrid(pins);
+            const grid = document.getElementById('grid');
+            grid.setAttribute('aria-busy', 'true');
+            try {
+                const response = await fetch(`/api/pins?q=${encodeURIComponent(query)}`);
+                if (!response.ok) {
+                    throw new Error('Не удалось загрузить подборку.');
+                }
+                renderGrid(await response.json());
+            } catch (error) {
+                grid.replaceChildren();
+                const message = document.createElement('p');
+                message.className = 'grid-message';
+                message.textContent = 'Не удалось загрузить идеи. Обновите страницу и попробуйте ещё раз.';
+                grid.appendChild(message);
+            } finally {
+                grid.setAttribute('aria-busy', 'false');
+            }
         }
 
         function renderGrid(pins) {
             const grid = document.getElementById('grid');
-            grid.innerHTML = '';
+            grid.replaceChildren();
 
             if (pins.length === 0) {
-                grid.innerHTML = '<p style="color: var(--text-secondary);">По вашему запросу ничего не найдено...</p>';
+                const message = document.createElement('p');
+                message.className = 'grid-message';
+                message.textContent = 'По вашему запросу ничего не найдено.';
+                grid.appendChild(message);
                 return;
             }
 
             pins.forEach(pin => {
                 const card = document.createElement('div');
                 card.className = 'pin-card';
-                card.innerHTML = `
-                    <div class="pin-image-wrap">
-                        <img src="${pin.image_url}" alt="${pin.title}" loading="lazy">
-                        <div class="pin-overlay">
-                            <div class="pin-top-bar">
-                                <span class="pin-tag">#${pin.tag}</span>
-                                <button class="pin-save-btn" onclick="event.stopPropagation(); this.textContent='Сохранено ✓'">Сохранить</button>
-                            </div>
-                            <div class="pin-overlay-info">
-                                <div class="pin-overlay-desc">${pin.description}</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="pin-footer">
-                        <div class="pin-title">${pin.title}</div>
-                        <div class="pin-category">${pin.tag}</div>
-                    </div>
-                `;
+                const imageWrap = document.createElement('div');
+                imageWrap.className = 'pin-image-wrap';
+                const image = document.createElement('img');
+                image.src = pin.image_url;
+                image.alt = pin.title;
+                image.loading = 'lazy';
+                imageWrap.appendChild(image);
+
+                const overlay = document.createElement('div');
+                overlay.className = 'pin-overlay';
+                const topBar = document.createElement('div');
+                topBar.className = 'pin-top-bar';
+                const tag = document.createElement('span');
+                tag.className = 'pin-tag';
+                tag.textContent = `#${pin.tag}`;
+                topBar.appendChild(tag);
+
+                const overlayInfo = document.createElement('div');
+                overlayInfo.className = 'pin-overlay-info';
+                const description = document.createElement('div');
+                description.className = 'pin-overlay-desc';
+                description.textContent = pin.description || '';
+                overlayInfo.appendChild(description);
+                overlay.append(topBar, overlayInfo);
+                imageWrap.appendChild(overlay);
+
+                const footer = document.createElement('div');
+                footer.className = 'pin-footer';
+                const title = document.createElement('div');
+                title.className = 'pin-title';
+                title.textContent = pin.title;
+                const category = document.createElement('div');
+                category.className = 'pin-category';
+                category.textContent = pin.tag;
+                footer.append(title, category);
+
+                card.append(imageWrap, footer);
                 grid.appendChild(card);
             });
         }

@@ -1,8 +1,11 @@
+import re
 import sqlite3
-from flask import Flask, render_template, request, jsonify, redirect, url_for
+from pathlib import Path
+
+from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
-DB_NAME = "database.db"
+DB_NAME = Path(__file__).with_name("database.db")
 
 SAMPLE_PINS = [
     ("Тёплый минимализм", "Уютный интерьер с мягким светом и натуральными текстурами", "https://picsum.photos/id/1015/500/750", "Интерьер", "tall"),
@@ -36,33 +39,24 @@ def init_db():
             height_class TEXT DEFAULT 'medium'
         )
     ''')
-    
     cursor.execute("SELECT COUNT(*) FROM pins")
     if cursor.fetchone()[0] == 0:
         cursor.executemany(
             "INSERT INTO pins (title, description, image_url, tag, height_class) VALUES (?, ?, ?, ?, ?)",
             SAMPLE_PINS
         )
-        conn.commit()
+    conn.commit()
     conn.close()
 
 def get_pins(search_query=None):
-    """Получение списка пинов из БД с опциональной фильтрацией."""
+    """Получение пинов с регистронезависимым поиском по русскому тексту."""
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
-    if search_query:
-        query = "%" + search_query.lower() + "%"
-        cursor.execute(
-            "SELECT id, title, description, image_url, tag, height_class FROM pins WHERE LOWER(title) LIKE ? OR LOWER(tag) LIKE ?",
-            (query, query)
-        )
-    else:
-        cursor.execute("SELECT id, title, description, image_url, tag, height_class FROM pins")
-    
+    cursor.execute("SELECT id, title, description, image_url, tag, height_class FROM pins ORDER BY id")
     rows = cursor.fetchall()
     conn.close()
-    
-    return [
+
+    pins = [
         {
             "id": row[0],
             "title": row[1],
@@ -74,6 +68,18 @@ def get_pins(search_query=None):
         for row in rows
     ]
 
+    query = (search_query or "").strip().lstrip("#").strip().casefold()
+    if not query:
+        return pins
+
+    return [
+        pin for pin in pins
+        if any(query in (pin[field] or "").casefold() for field in ("title", "description", "tag"))
+    ]
+
+def valid_email(value):
+    return re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value) is not None
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -81,18 +87,58 @@ def index():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        return redirect(url_for("index"))
-    return render_template("register.html")
+        username = request.form.get("username", "").strip()
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+
+        if not username or len(username) > 50:
+            error = "Укажите имя длиной не более 50 символов."
+        elif not valid_email(email):
+            error = "Введите корректный адрес электронной почты."
+        elif len(password) < 8:
+            error = "Пароль должен содержать не менее 8 символов."
+        elif request.form.get("demo_ack") != "on":
+            error = "Подтвердите, что понимаете ограничения демоверсии."
+        else:
+            error = None
+
+        message = None if error else "Регистрация пока не подключена: аккаунт не создан, данные не сохранены."
+        return render_template(
+            "register.html",
+            error=error,
+            message=message,
+            username=username,
+            email=email,
+        )
+    return render_template("register.html", error=None, message=None, username="", email="")
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        return redirect(url_for("index"))
-    return render_template("login.html")
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+        error = None
+        if not valid_email(email):
+            error = "Введите корректный адрес электронной почты."
+        elif not password:
+            error = "Введите пароль."
+
+        message = None if error else "Вход пока не подключён: в демоверсии нет учётных записей."
+        return render_template("login.html", error=error, message=message, email=email)
+    return render_template("login.html", error=None, message=None, email="")
 
 @app.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
-    return render_template("forgot_password.html")
+    error = None
+    message = None
+    email = ""
+    if request.method == "POST":
+        email = request.form.get("email", "").strip()
+        if not valid_email(email):
+            error = "Введите корректный адрес электронной почты."
+        else:
+            message = "Восстановление пароля пока не подключено: письмо не отправлено."
+    return render_template("forgot_password.html", error=error, message=message, email=email)
 
 @app.route("/api/pins")
 def api_pins():
@@ -102,4 +148,4 @@ def api_pins():
 
 if __name__ == "__main__":
     init_db()
-    app.run(debug=True, port=5000)
+    app.run(port=5000)
