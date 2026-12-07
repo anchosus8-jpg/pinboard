@@ -1,0 +1,18 @@
+[project]
+name = "mogg"
+version = "0.1.0"
+description = "Учебный проект с настройками Python, Ruff и pytest"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
