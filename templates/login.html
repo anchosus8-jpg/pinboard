@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход — PinBoard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="auth-layout">
+        <!-- Левая Bento-панель -->
+        <aside class="auth-bento-showcase alt-tone">
+            <div>
+                <a href="/" class="logo">
+                    <span class="logo-badge">📌</span>
+                    <span>PinBoard</span>
+                </a>
+                <div class="showcase-copy">
+                    <h2 class="showcase-title">Хорошие идеи ждут вас здесь.</h2>
+                    <p class="showcase-subtitle">Войдите в аккаунт, чтобы продолжить работу со своими досками и сохранёнными пинами.</p>
+                </div>
+            </div>
+
+            <div class="bento-collage">
+                <div class="collage-item tall">
+                    <img src="https://picsum.photos/id/1025/500/700" alt="Горный туман">
+                </div>
+                <div class="collage-item">
+                    <img src="https://picsum.photos/id/1060/400/350" alt="Утренний ритуал">
+                </div>
+                <div class="collage-item">
+                    <img src="https://picsum.photos/id/180/400/350" alt="Рабочее пространство">
+                </div>
+            </div>
+
+            <div class="showcase-footer">
+                <span>© 2026 PinBoard.</span>
+                <span>Ваша визуальная библиотека</span>
+            </div>
+        </aside>
+
+        <!-- Правая панель входа -->
+        <main class="auth-form-panel">
+            <div class="auth-top-nav">
+                <span>Впервые здесь?</span>
+                <a href="/register">Создать аккаунт →</a>
+            </div>
+
+            <div class="auth-form-container">
+                <h1 class="form-heading">С возвращением</h1>
+                <p class="form-subheading">Введите ваши данные для входа в профиль PinBoard.</p>
+
+                <form action="/login" method="POST" onsubmit="event.preventDefault(); window.location.href='/';">
+                    <div class="form-group">
+                        <label class="form-label" for="loginEmail">Электронная почта</label>
+                        <input class="form-input" type="email" id="loginEmail" placeholder="name@example.com" required>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="form-label-row">
+                            <label class="form-label" for="loginPassword">Пароль</label>
+                            <a href="/forgot-password" class="forgot-link">Забыли пароль?</a>
+                        </div>
+                        <div class="input-wrapper">
+                            <input class="form-input" type="password" id="loginPassword" placeholder="Введите пароль" required>
+                            <button type="button" class="toggle-pass-btn" onclick="togglePassword('loginPassword', this)">Показать</button>
+                        </div>
+                    </div>
+
+                    <label class="checkbox-row">
+                        <input type="checkbox" checked>
+                        <span>Запомнить меня на этом устройстве</span>
+                    </label>
+
+                    <button type="submit" class="btn btn-primary btn-full">Войти в аккаунт →</button>
+                </form>
+
+                <div class="divider"><span>или</span></div>
+
+                <button type="button" class="btn btn-outline btn-full" onclick="window.location.href='/'">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/><path fill="#FBBC05" d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.6 7.4C.6 9.4 0 11.6 0 14s.6 4.6 1.6 6.6l3.7-2.8z"/><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 20.4 7.4 23 12 23z"/></svg>
+                    <span>Продолжить с Google</span>
+                </button>
+            </div>
+
+            <div style="text-align: center;">
+                <a href="/" class="back-link">← Вернуться на главную</a>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function togglePassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.textContent = 'Скрыть';
+            } else {
+                input.type = 'password';
+                btn.textContent = 'Показать';
+            }
+        }
+    </script>
+</body>
+</html>

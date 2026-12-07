@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PinBoard — Место, где начинаются идеи</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header class="header">
+        <a href="/" class="logo">
+            <span class="logo-badge">📌</span>
+            <span>PinBoard</span>
+        </a>
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="Поиск идей по названию или #тегу..." oninput="handleSearch()">
+        </div>
+        <div class="header-actions">
+            <a href="/login" class="btn btn-ghost">Войти</a>
+            <a href="/register" class="btn btn-primary">Регистрация</a>
+        </div>
+    </header>
+
+    <section class="hero-section">
+        <h1 class="hero-title">Место, где начинаются идеи</h1>
+        <p class="hero-subtitle">Находите визуальные референсы, сохраняйте вдохновение и собирайте свои проекты</p>
+        <div class="chips-row" id="chipsRow">
+            <button class="chip active" onclick="filterByChip(this, '')">Все</button>
+            <button class="chip" onclick="filterByChip(this, 'Интерьер')">Интерьер</button>
+            <button class="chip" onclick="filterByChip(this, 'Архитектура')">Архитектура</button>
+            <button class="chip" onclick="filterByChip(this, 'Природа')">Природа</button>
+            <button class="chip" onclick="filterByChip(this, 'Дизайн')">Дизайн</button>
+            <button class="chip" onclick="filterByChip(this, 'Эстетика')">Эстетика</button>
+            <button class="chip" onclick="filterByChip(this, 'Искусство')">Искусство</button>
+        </div>
+    </section>
+
+    <main class="gallery-container">
+        <div class="masonry-grid" id="grid"></div>
+    </main>
+
+    <script>
+        let searchTimeout = null;
+
+        async function fetchPins(query = '') {
+            const response = await fetch(`/api/pins?q=${encodeURIComponent(query)}`);
+            const pins = await response.json();
+            renderGrid(pins);
+        }
+
+        function renderGrid(pins) {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+
+            if (pins.length === 0) {
+                grid.innerHTML = '<p style="color: var(--text-secondary);">По вашему запросу ничего не найдено...</p>';
+                return;
+            }
+
+            pins.forEach(pin => {
+                const card = document.createElement('div');
+                card.className = 'pin-card';
+                card.innerHTML = `
+                    <div class="pin-image-wrap">
+                        <img src="${pin.image_url}" alt="${pin.title}" loading="lazy">
+                        <div class="pin-overlay">
+                            <div class="pin-top-bar">
+                                <span class="pin-tag">#${pin.tag}</span>
+                                <button class="pin-save-btn" onclick="event.stopPropagation(); this.textContent='Сохранено ✓'">Сохранить</button>
+                            </div>
+                            <div class="pin-overlay-info">
+                                <div class="pin-overlay-desc">${pin.description}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pin-footer">
+                        <div class="pin-title">${pin.title}</div>
+                        <div class="pin-category">${pin.tag}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function handleSearch() {
+            clearTimeout(searchTimeout);
+            const query = document.getElementById('searchInput').value;
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            searchTimeout = setTimeout(() => {
+                fetchPins(query);
+            }, 250);
+        }
+
+        function filterByChip(btn, tag) {
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('searchInput').value = tag;
+            fetchPins(tag);
+        }
+
+        fetchPins();
+    </script>
+</body>
+</html>
