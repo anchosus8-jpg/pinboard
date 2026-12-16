@@ -49,6 +49,7 @@ Production-версия: <https://pinboard322.vercel.app/>.
 
 - Trello: <https://trello.com/b/jAPHuqfZ/pinboard-%D1%8D%D0%BA%D0%B7%D0%B0%D0%BC%D0%B5%D0%BD-product-start>
 - XMind: <https://app.xmind.com/share/mloUBnP7?xid=1bR9Xxo8>
+- Презентация: <https://docs.google.com/presentation/d/1RA4ThLERNV0mSVYvBGfWDQupR435u_G_Le2uggcK-pI/edit?usp=sharing>
 
 Страницы входа, регистрации и восстановления пароля пока являются
 демонстрационными: формы проверяют введённые данные, но аккаунты не создаются,
