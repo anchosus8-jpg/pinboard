@@ -2,6 +2,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import app as pinboard
 
@@ -90,6 +91,19 @@ class PinBoardTestCase(unittest.TestCase):
 
         self.assertEqual(len(pins), 100)
         self.assertEqual(updated_pin["image_url"], original_pin["image_url"])
+
+    def test_vercel_runtime_initializes_database_in_writable_temp_storage(self) -> None:
+        with (
+            patch.dict("os.environ", {"VERCEL": "1"}),
+            patch("app.tempfile.gettempdir", return_value=self.temp_dir.name),
+        ):
+            pinboard.DB_NAME = pinboard.get_database_path()
+            pinboard.initialize_vercel_database()
+            response = self.client.get("/api/pins")
+
+        self.assertEqual(pinboard.DB_NAME.parent, Path(self.temp_dir.name))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.get_json()), 100)
 
     def test_auth_forms_validate_and_explain_demo_state(self):
         invalid = self.client.post(

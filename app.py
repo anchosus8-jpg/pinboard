@@ -1,13 +1,22 @@
 import json
+import os
 import re
 import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Any
 
 from flask import Flask, jsonify, render_template, request
 
+
+def get_database_path() -> Path:
+    if os.environ.get("VERCEL") == "1":
+        return Path(tempfile.gettempdir()) / "pinboard.db"
+    return Path(__file__).with_name("database.db")
+
+
 app = Flask(__name__)
-DB_NAME = Path(__file__).with_name("database.db")
+DB_NAME = get_database_path()
 PIN_CATALOG_PATH = Path(__file__).parent / "data" / "pins.json"
 PIN_CATALOG: list[dict[str, str]] = json.loads(
     PIN_CATALOG_PATH.read_text(encoding="utf-8")
@@ -83,6 +92,14 @@ def init_db() -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def initialize_vercel_database() -> None:
+    if os.environ.get("VERCEL") == "1":
+        init_db()
+
+
+initialize_vercel_database()
 
 
 def get_pins(search_query: str | None = None) -> list[dict[str, Any]]:
