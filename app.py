@@ -68,6 +68,12 @@ def ensure_pin_schema(cursor: sqlite3.Cursor) -> None:
 
 def seed_pin_catalog(cursor: sqlite3.Cursor) -> None:
     cursor.execute("DELETE FROM pins WHERE image_url LIKE 'https://picsum.photos/id/%'")
+    source_urls = [pin["source_url"] for pin in PIN_CATALOG]
+    placeholders = ", ".join("?" for _ in source_urls)
+    cursor.execute(
+        f"DELETE FROM pins WHERE source_url NOT IN ({placeholders})",
+        source_urls,
+    )
     for pin in PIN_CATALOG:
         cursor.execute(
             "UPDATE pins SET image_url = ? WHERE source_url = ? AND image_url != ?",

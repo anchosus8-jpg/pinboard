@@ -43,6 +43,17 @@ class PinBoardTestCase(unittest.TestCase):
         self.assertTrue(all(pin["license"] == "CC0 1.0" for pin in pins))
         self.assertTrue(all(pin["source_url"].startswith("https://") for pin in pins))
 
+    def test_catalog_does_not_repeat_met_museum_artwork(self) -> None:
+        museum_pins = [
+            pin for pin in pinboard.get_pins()
+            if pin["creator"] == "The Metropolitan Museum of Art"
+        ]
+
+        self.assertEqual(
+            len(museum_pins),
+            len({pin["source_title"] for pin in museum_pins}),
+        )
+
     def test_init_db_replaces_legacy_picsum_seed_records(self) -> None:
         connection = sqlite3.connect(pinboard.DB_NAME)
         try:
@@ -69,6 +80,41 @@ class PinBoardTestCase(unittest.TestCase):
         self.assertEqual(len(pins), 100)
         self.assertFalse(
             any(pin["image_url"].startswith("https://picsum.photos/") for pin in pins)
+        )
+
+    def test_init_db_removes_records_retired_from_catalog(self) -> None:
+        connection = sqlite3.connect(pinboard.DB_NAME)
+        try:
+            connection.execute(
+                """
+                INSERT INTO pins (
+                    title, description, image_url, tag, height_class, source_url
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "Retired duplicate",
+                    "",
+                    "https://example.test/retired-duplicate.jpg",
+                    "Дизайн",
+                    "tall",
+                    "https://www.rawpixel.com/image/9977089/image-background-art-pattern",
+                ),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        pinboard.init_db()
+        pins = pinboard.get_pins()
+
+        self.assertEqual(len(pins), 100)
+        self.assertFalse(
+            any(
+                pin["source_url"]
+                == "https://www.rawpixel.com/image/9977089/image-background-art-pattern"
+                for pin in pins
+            )
         )
 
     def test_init_db_updates_catalog_image_urls_without_duplicating_pins(self) -> None:
