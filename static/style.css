@@ -264,6 +264,22 @@ body {
     transition: transform 0.35s ease;
 }
 
+.pin-image-open {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: zoom-in;
+}
+
+.pin-image-open:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: 3px solid var(--accent-primary);
+    outline-offset: -3px;
+}
+
 .pin-card:hover img {
     transform: scale(1.03);
 }
@@ -278,6 +294,7 @@ body {
     flex-direction: column;
     justify-content: space-between;
     padding: 14px;
+    pointer-events: none;
 }
 
 .pin-card:hover .pin-overlay {
@@ -383,6 +400,216 @@ body {
 
 .pin-credit a:hover {
     color: var(--accent-primary);
+}
+
+body.pin-dialog-open {
+    overflow: hidden;
+}
+
+.pin-dialog {
+    width: min(1120px, calc(100vw - 32px));
+    max-width: 1120px;
+    max-height: calc(100vh - 40px);
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: transparent;
+    color: var(--text-primary);
+}
+
+.pin-dialog::backdrop {
+    background: rgba(28, 25, 23, 0.72);
+    backdrop-filter: blur(4px);
+}
+
+.pin-dialog-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.85fr);
+    height: min(78vh, 720px);
+    max-height: calc(100vh - 40px);
+    overflow: hidden;
+    border-radius: var(--radius-bento-lg);
+    background-color: var(--bg-card);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+}
+
+.pin-dialog-image {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background-color: var(--text-primary);
+}
+
+.pin-dialog-image img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+}
+
+.pin-dialog-details {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    padding: 48px 32px 32px;
+}
+
+.pin-dialog-close {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 1.6rem;
+    line-height: 1;
+}
+
+.pin-dialog-close:hover {
+    background: var(--bg-surface-alt);
+}
+
+.pin-dialog-close:focus-visible,
+.pin-dialog-download:focus-visible,
+.pin-dialog-favorite:focus-visible {
+    outline: 3px solid var(--accent-primary);
+    outline-offset: 3px;
+}
+
+.pin-dialog-tag {
+    align-self: flex-start;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-primary);
+    color: #FFFFFF;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.pin-dialog-details h2 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: clamp(1.45rem, 3vw, 2rem);
+    line-height: 1.15;
+}
+
+.pin-dialog-description {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+.pin-dialog-creator {
+    margin: 4px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+}
+
+.pin-dialog-credit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    font-size: 0.82rem;
+}
+
+.pin-dialog-credit a {
+    color: var(--accent-hover);
+    text-underline-offset: 3px;
+}
+
+.pin-dialog-credit a[hidden] {
+    display: none;
+}
+
+.pin-dialog-download,
+.pin-dialog-favorite {
+    width: 100%;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+}
+
+.pin-dialog-download {
+    background: var(--accent-primary);
+    color: #FFFFFF;
+}
+
+.pin-dialog-download:hover {
+    background: var(--accent-hover);
+}
+
+.pin-dialog-download:disabled {
+    cursor: progress;
+    opacity: 0.7;
+}
+
+.pin-dialog-download-status {
+    margin: -4px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    line-height: 1.35;
+}
+
+.pin-dialog-favorite {
+    margin-top: auto;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.pin-dialog-favorite:hover,
+.pin-dialog-favorite[aria-pressed="true"] {
+    background: var(--accent-primary);
+    color: #FFFFFF;
+}
+
+@media (max-width: 720px) {
+    .pin-dialog {
+        width: calc(100vw - 20px);
+        max-width: none;
+        max-height: calc(100vh - 20px);
+    }
+
+    .pin-dialog-content {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        height: min(88vh, 760px);
+        max-height: calc(100vh - 20px);
+    }
+
+    .pin-dialog-image {
+        min-height: 0;
+    }
+
+    .pin-dialog-details {
+        max-height: 38vh;
+        gap: 10px;
+        padding: 40px 22px 20px;
+    }
+
+    .pin-dialog-close {
+        top: 10px;
+        right: 12px;
+    }
 }
 
 /* ================= SPLIT-SCREEN BENTO AUTH PAGES ================= */

@@ -44,13 +44,55 @@
         <div class="masonry-grid" id="grid" aria-live="polite"></div>
     </main>
 
+    <dialog class="pin-dialog" id="pinDialog"
+            aria-labelledby="pinDialogTitle" aria-describedby="pinDialogDescription">
+        <div class="pin-dialog-content">
+            <div class="pin-dialog-image">
+                <img id="pinDialogImage" alt="">
+            </div>
+            <section class="pin-dialog-details">
+                <button class="pin-dialog-close" id="closePinDialog" type="button" aria-label="Закрыть просмотр">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <p class="pin-dialog-tag" id="pinDialogTag"></p>
+                <h2 id="pinDialogTitle"></h2>
+                <p class="pin-dialog-description" id="pinDialogDescription"></p>
+                <p class="pin-dialog-creator" id="pinDialogCreator"></p>
+                <div class="pin-dialog-credit">
+                    <a id="pinDialogSource" target="_blank" rel="noopener noreferrer">Открыть источник</a>
+                    <a id="pinDialogLicense" target="_blank" rel="noopener noreferrer"></a>
+                </div>
+                <button class="pin-dialog-download" id="pinDialogDownload" type="button">
+                    Скачать изображение
+                </button>
+                <p class="pin-dialog-download-status" id="pinDialogDownloadStatus" aria-live="polite"></p>
+                <button class="pin-dialog-favorite" id="pinDialogFavorite" type="button" aria-pressed="false">
+                    ♡ Сохранить в избранное
+                </button>
+            </section>
+        </div>
+    </dialog>
+
     <script>
         let searchTimeout = null;
         let currentPins = [];
         let showingFavorites = false;
+        let activePin = null;
+        let focusReturnElement = null;
         const favoritesKey = 'pinboard:favorites';
         const favoritesFilter = document.getElementById('favoritesFilter');
         const favoriteStatus = document.getElementById('favoriteStatus');
+        const pinDialog = document.getElementById('pinDialog');
+        const pinDialogImage = document.getElementById('pinDialogImage');
+        const pinDialogTag = document.getElementById('pinDialogTag');
+        const pinDialogTitle = document.getElementById('pinDialogTitle');
+        const pinDialogDescription = document.getElementById('pinDialogDescription');
+        const pinDialogCreator = document.getElementById('pinDialogCreator');
+        const pinDialogSource = document.getElementById('pinDialogSource');
+        const pinDialogLicense = document.getElementById('pinDialogLicense');
+        const pinDialogDownload = document.getElementById('pinDialogDownload');
+        const pinDialogDownloadStatus = document.getElementById('pinDialogDownloadStatus');
+        const pinDialogFavorite = document.getElementById('pinDialogFavorite');
 
         function loadFavoriteIds() {
             try {
@@ -83,6 +125,149 @@
                 favoriteStatus.textContent = 'Не удалось сохранить избранное в браузере.';
             }
         }
+
+        function updateDialogFavoriteButton() {
+            if (!activePin) {
+                return;
+            }
+
+            const isFavorite = favoriteIds.has(activePin.id);
+            pinDialogFavorite.setAttribute('aria-pressed', String(isFavorite));
+            pinDialogFavorite.textContent = isFavorite
+                ? '♥ Сохранено'
+                : '♡ Сохранить в избранное';
+        }
+
+        function toggleFavorite(pin) {
+            if (favoriteIds.has(pin.id)) {
+                favoriteIds.delete(pin.id);
+            } else {
+                favoriteIds.add(pin.id);
+            }
+            saveFavoriteIds();
+            renderGrid(currentPins);
+            if (activePin && activePin.id === pin.id) {
+                focusReturnElement = Array.from(
+                    document.querySelectorAll('.pin-image-open')
+                ).find(button => button.dataset.pinId === String(pin.id)) || null;
+            }
+            updateDialogFavoriteButton();
+        }
+
+        function openPinDialog(pin, trigger) {
+            activePin = pin;
+            focusReturnElement = trigger;
+            pinDialogDownloadStatus.textContent = '';
+            pinDialogDownload.disabled = false;
+            pinDialogImage.src = pin.image_url;
+            pinDialogImage.alt = pin.title;
+            pinDialogTag.textContent = `#${pin.tag}`;
+            pinDialogTitle.textContent = pin.title;
+            pinDialogDescription.textContent = pin.description || 'Описание не указано.';
+            pinDialogCreator.textContent = pin.creator ? `Автор: ${pin.creator}` : '';
+            pinDialogSource.href = pin.source_url || '#';
+            pinDialogSource.hidden = !pin.source_url;
+            pinDialogLicense.href = pin.license_url || '#';
+            pinDialogLicense.textContent = pin.license || '';
+            pinDialogLicense.hidden = !pin.license_url;
+            updateDialogFavoriteButton();
+            pinDialog.showModal();
+            document.body.classList.add('pin-dialog-open');
+            document.getElementById('closePinDialog').focus();
+        }
+
+        function getImageFilename(title, contentType) {
+            const safeTitle = title
+                .normalize('NFKC')
+                .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+                .trim()
+                .slice(0, 100) || 'pinboard-image';
+            const extensions = {
+                'image/avif': '.avif',
+                'image/gif': '.gif',
+                'image/jpeg': '.jpg',
+                'image/png': '.png',
+                'image/webp': '.webp',
+            };
+            return `${safeTitle}${extensions[contentType] || '.img'}`;
+        }
+
+        async function downloadActivePin() {
+            if (!activePin) {
+                return;
+            }
+
+            const pin = activePin;
+            pinDialogDownload.disabled = true;
+            pinDialogDownloadStatus.textContent = 'Подготавливаем изображение…';
+            let objectUrl = null;
+            try {
+                const response = await fetch(pin.image_url);
+                if (!response.ok) {
+                    throw new Error(`Image download failed: ${response.status}`);
+                }
+                const blob = await response.blob();
+                const contentType = (blob.type || '').split(';')[0].toLowerCase();
+                if (!contentType.startsWith('image/')) {
+                    throw new TypeError('The downloaded file is not an image.');
+                }
+
+                objectUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = getImageFilename(pin.title, contentType);
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                const downloadUrl = objectUrl;
+                window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+                objectUrl = null;
+                if (activePin && activePin.id === pin.id) {
+                    pinDialogDownloadStatus.textContent = 'Скачивание началось.';
+                }
+            } catch (error) {
+                console.error('Could not download image.', error);
+                if (activePin && activePin.id === pin.id) {
+                    pinDialogDownloadStatus.textContent =
+                        'Не удалось скачать файл. Попробуйте открыть первоисточник.';
+                }
+            } finally {
+                if (objectUrl) {
+                    URL.revokeObjectURL(objectUrl);
+                }
+                pinDialogDownload.disabled = false;
+            }
+        }
+
+        pinDialogDownload.addEventListener('click', downloadActivePin);
+
+        document.getElementById('closePinDialog').addEventListener('click', () => {
+            pinDialog.close();
+        });
+        pinDialog.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                pinDialog.close();
+            }
+        });
+        pinDialog.addEventListener('click', event => {
+            if (event.target === pinDialog) {
+                pinDialog.close();
+            }
+        });
+        pinDialog.addEventListener('close', () => {
+            document.body.classList.remove('pin-dialog-open');
+            if (focusReturnElement && focusReturnElement.isConnected) {
+                focusReturnElement.focus();
+            }
+            activePin = null;
+            focusReturnElement = null;
+        });
+        pinDialogFavorite.addEventListener('click', () => {
+            if (activePin) {
+                toggleFavorite(activePin);
+            }
+        });
 
         async function fetchPins(query = '') {
             const grid = document.getElementById('grid');
@@ -133,7 +318,15 @@
                 image.src = pin.image_url;
                 image.alt = pin.title;
                 image.loading = 'lazy';
-                imageWrap.appendChild(image);
+                const imageTrigger = document.createElement('button');
+                imageTrigger.type = 'button';
+                imageTrigger.className = 'pin-image-open';
+                imageTrigger.dataset.pinId = String(pin.id);
+                imageTrigger.setAttribute('aria-haspopup', 'dialog');
+                imageTrigger.setAttribute('aria-label', `Открыть изображение: ${pin.title}`);
+                imageTrigger.appendChild(image);
+                imageTrigger.addEventListener('click', () => openPinDialog(pin, imageTrigger));
+                imageWrap.appendChild(imageTrigger);
 
                 const overlay = document.createElement('div');
                 overlay.className = 'pin-overlay';
@@ -192,15 +385,7 @@
                     isFavorite ? `Убрать из избранного: ${pin.title}` : `Сохранить: ${pin.title}`
                 );
                 saveButton.textContent = isFavorite ? '♥ Сохранено' : '♡ Сохранить';
-                saveButton.addEventListener('click', () => {
-                    if (favoriteIds.has(pin.id)) {
-                        favoriteIds.delete(pin.id);
-                    } else {
-                        favoriteIds.add(pin.id);
-                    }
-                    saveFavoriteIds();
-                    renderGrid(currentPins);
-                });
+                saveButton.addEventListener('click', () => toggleFavorite(pin));
 
                 footer.append(details, saveButton);
 
