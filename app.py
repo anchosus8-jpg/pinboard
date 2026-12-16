@@ -1,72 +1,101 @@
+import json
 import re
 import sqlite3
 from pathlib import Path
+from typing import Any
 
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
 DB_NAME = Path(__file__).with_name("database.db")
+PIN_CATALOG_PATH = Path(__file__).parent / "data" / "pins.json"
+PIN_CATALOG: list[dict[str, str]] = json.loads(
+    PIN_CATALOG_PATH.read_text(encoding="utf-8")
+)
+PIN_COLUMNS = (
+    "title",
+    "description",
+    "image_url",
+    "tag",
+    "height_class",
+    "source_title",
+    "creator",
+    "license",
+    "license_url",
+    "source_url",
+)
 
-SAMPLE_PINS = [
-    ("Тёплый минимализм", "Уютный интерьер с мягким светом и натуральными текстурами", "https://picsum.photos/id/1015/500/750", "Интерьер", "tall"),
-    ("Светлая гостиная", "Скандинавский стиль и спокойная палитра", "https://picsum.photos/id/1080/500/380", "Интерьер", "short"),
-    ("Утренний ритуал", "Керамика и эстетика спокойного утра", "https://picsum.photos/id/1060/500/420", "Эстетика", "medium"),
-    ("Горный туман", "Атмосферный пейзаж для вдохновения", "https://picsum.photos/id/1025/500/680", "Природа", "tall"),
-    ("Рабочее пространство", "Минималистичный стол для продуктивной работы", "https://picsum.photos/id/180/500/440", "Дизайн", "medium"),
-    ("Терракотовые арки", "Архитектурная геометрия и игра теней", "https://picsum.photos/id/1043/500/720", "Архитектура", "tall"),
-    ("Керамика и формы", "Современное предметное искусство", "https://picsum.photos/id/1069/500/360", "Искусство", "short"),
-    ("Лесная тропа", "Тишина хвойного леса на рассвете", "https://picsum.photos/id/1018/500/620", "Природа", "tall"),
-    ("Студийный свет", "Композиция и контраст в кадре", "https://picsum.photos/id/1022/500/460", "Дизайн", "medium"),
-    ("Геометрия фасада", "Лаконичные линии современной архитектуры", "https://picsum.photos/id/1036/500/390", "Архитектура", "short"),
-    ("Вечерний уют", "Мягкий свет и детали домашнего быта", "https://picsum.photos/id/1047/500/650", "Интерьер", "tall"),
-    ("Арт-объект", "Эксперимент с формой и фактурой", "https://picsum.photos/id/1050/500/450", "Искусство", "medium"),
-    ("Свет и тень", "Минималистичная визуальная композиция", "https://picsum.photos/id/1056/500/580", "Эстетика", "medium"),
-    ("Открытый горизонт", "Просторы и чистые линии пейзажа", "https://picsum.photos/id/1067/500/370", "Природа", "short"),
-    ("Пространство идей", "Подборка референсов для проекта", "https://picsum.photos/id/1074/500/640", "Дизайн", "tall")
-]
 
-def init_db():
-    """Инициализация базы данных SQLite и наполнение карточек."""
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute('''
+def ensure_pin_schema(cursor: sqlite3.Cursor) -> None:
+    cursor.execute(
+        """
         CREATE TABLE IF NOT EXISTS pins (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             description TEXT,
             image_url TEXT NOT NULL,
             tag TEXT NOT NULL,
-            height_class TEXT DEFAULT 'medium'
+            height_class TEXT DEFAULT 'medium',
+            source_title TEXT NOT NULL DEFAULT '',
+            creator TEXT NOT NULL DEFAULT '',
+            license TEXT NOT NULL DEFAULT '',
+            license_url TEXT NOT NULL DEFAULT '',
+            source_url TEXT NOT NULL DEFAULT ''
         )
-    ''')
-    cursor.execute("SELECT COUNT(*) FROM pins")
-    if cursor.fetchone()[0] == 0:
-        cursor.executemany(
-            "INSERT INTO pins (title, description, image_url, tag, height_class) VALUES (?, ?, ?, ?, ?)",
-            SAMPLE_PINS
-        )
-    conn.commit()
-    conn.close()
+        """
+    )
+    existing_columns = {
+        row[1] for row in cursor.execute("PRAGMA table_info(pins)").fetchall()
+    }
+    for column in PIN_COLUMNS[5:]:
+        if column not in existing_columns:
+            cursor.execute(
+                f"ALTER TABLE pins ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+            )
+    cursor.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_pins_image_url ON pins (image_url)"
+    )
 
-def get_pins(search_query=None):
+
+def seed_pin_catalog(cursor: sqlite3.Cursor) -> None:
+    cursor.execute("DELETE FROM pins WHERE image_url LIKE 'https://picsum.photos/id/%'")
+    for pin in PIN_CATALOG:
+        cursor.execute(
+            "UPDATE pins SET image_url = ? WHERE source_url = ? AND image_url != ?",
+            (pin["image_url"], pin["source_url"], pin["image_url"]),
+        )
+    columns = ", ".join(PIN_COLUMNS)
+    placeholders = ", ".join("?" for _ in PIN_COLUMNS)
+    records = [tuple(pin[column] for column in PIN_COLUMNS) for pin in PIN_CATALOG]
+    cursor.executemany(
+        f"INSERT OR IGNORE INTO pins ({columns}) VALUES ({placeholders})",
+        records,
+    )
+
+
+def init_db() -> None:
+    """Initialize SQLite and seed the open-license reference catalog."""
+    conn = sqlite3.connect(DB_NAME)
+    try:
+        cursor = conn.cursor()
+        ensure_pin_schema(cursor)
+        seed_pin_catalog(cursor)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_pins(search_query: str | None = None) -> list[dict[str, Any]]:
     """Получение пинов с регистронезависимым поиском по русскому тексту."""
     conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, title, description, image_url, tag, height_class FROM pins ORDER BY id")
-    rows = cursor.fetchall()
-    conn.close()
+    try:
+        rows = conn.execute(
+            f"SELECT id, {', '.join(PIN_COLUMNS)} FROM pins ORDER BY id"
+        ).fetchall()
+    finally:
+        conn.close()
 
-    pins = [
-        {
-            "id": row[0],
-            "title": row[1],
-            "description": row[2],
-            "image_url": row[3],
-            "tag": row[4],
-            "height_class": row[5]
-        }
-        for row in rows
-    ]
+    pins = [dict(zip(("id", *PIN_COLUMNS), row, strict=True)) for row in rows]
 
     query = (search_query or "").strip().lstrip("#").strip().casefold()
     if not query:
@@ -74,7 +103,10 @@ def get_pins(search_query=None):
 
     return [
         pin for pin in pins
-        if any(query in (pin[field] or "").casefold() for field in ("title", "description", "tag"))
+        if any(
+            query in (pin[field] or "").casefold()
+            for field in ("title", "description", "tag", "source_title")
+        )
     ]
 
 def valid_email(value):

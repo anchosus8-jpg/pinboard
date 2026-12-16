@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,6 +33,63 @@ class PinBoardTestCase(unittest.TestCase):
         pins = response.get_json()
         self.assertTrue(pins)
         self.assertTrue(any(pin["tag"] == "Природа" for pin in pins))
+
+    def test_catalog_has_100_unique_cc0_images_with_source_links(self) -> None:
+        pins = pinboard.get_pins()
+
+        self.assertEqual(len(pins), 100)
+        self.assertEqual(len({pin["image_url"] for pin in pins}), 100)
+        self.assertTrue(all(pin["license"] == "CC0 1.0" for pin in pins))
+        self.assertTrue(all(pin["source_url"].startswith("https://") for pin in pins))
+
+    def test_init_db_replaces_legacy_picsum_seed_records(self) -> None:
+        connection = sqlite3.connect(pinboard.DB_NAME)
+        try:
+            connection.execute(
+                """
+                INSERT INTO pins (title, description, image_url, tag, height_class)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    "Old sample",
+                    "",
+                    "https://picsum.photos/id/999/500/500",
+                    "Test",
+                    "medium",
+                ),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        pinboard.init_db()
+        pins = pinboard.get_pins()
+
+        self.assertEqual(len(pins), 100)
+        self.assertFalse(
+            any(pin["image_url"].startswith("https://picsum.photos/") for pin in pins)
+        )
+
+    def test_init_db_updates_catalog_image_urls_without_duplicating_pins(self) -> None:
+        original_pin = pinboard.get_pins()[0]
+        connection = sqlite3.connect(pinboard.DB_NAME)
+        try:
+            connection.execute(
+                "UPDATE pins SET image_url = ? WHERE source_url = ?",
+                ("https://example.test/old-preview.jpg", original_pin["source_url"]),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        pinboard.init_db()
+        pins = pinboard.get_pins()
+        updated_pin = next(
+            pin for pin in pins if pin["source_url"] == original_pin["source_url"]
+        )
+
+        self.assertEqual(len(pins), 100)
+        self.assertEqual(updated_pin["image_url"], original_pin["image_url"])
 
     def test_auth_forms_validate_and_explain_demo_state(self):
         invalid = self.client.post(

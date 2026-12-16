@@ -24,7 +24,7 @@
 
     <section class="hero-section">
         <h1 class="hero-title">Место, где начинаются идеи</h1>
-        <p class="hero-subtitle">Находите визуальные референсы, сохраняйте вдохновение и собирайте свои проекты</p>
+        <p class="hero-subtitle">Находите визуальные референсы и сохраняйте понравившееся в избранное этого браузера</p>
         <div class="chips-row" id="chipsRow">
             <button class="chip active" onclick="filterByChip(this, '')">Все</button>
             <button class="chip" onclick="filterByChip(this, 'Интерьер')">Интерьер</button>
@@ -33,8 +33,12 @@
             <button class="chip" onclick="filterByChip(this, 'Дизайн')">Дизайн</button>
             <button class="chip" onclick="filterByChip(this, 'Эстетика')">Эстетика</button>
             <button class="chip" onclick="filterByChip(this, 'Искусство')">Искусство</button>
+            <button class="chip" id="favoritesFilter" type="button" aria-pressed="false">♡ Избранное (0)</button>
+            <button class="chip" id="randomPinButton" type="button">Случайная идея</button>
         </div>
     </section>
+
+    <p class="status-message" id="favoriteStatus" aria-live="polite"></p>
 
     <main class="gallery-container">
         <div class="masonry-grid" id="grid" aria-live="polite"></div>
@@ -42,6 +46,43 @@
 
     <script>
         let searchTimeout = null;
+        let currentPins = [];
+        let showingFavorites = false;
+        const favoritesKey = 'pinboard:favorites';
+        const favoritesFilter = document.getElementById('favoritesFilter');
+        const favoriteStatus = document.getElementById('favoriteStatus');
+
+        function loadFavoriteIds() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(favoritesKey) || '[]');
+                if (!Array.isArray(saved)) {
+                    throw new TypeError('Saved favorites must be an array.');
+                }
+                return new Set(saved.filter(Number.isSafeInteger));
+            } catch (error) {
+                console.error('Could not read saved favorites.', error);
+                favoriteStatus.textContent = 'Не удалось прочитать избранное из браузера.';
+                return new Set();
+            }
+        }
+
+        const favoriteIds = loadFavoriteIds();
+
+        function updateFavoritesFilter() {
+            favoritesFilter.textContent = `♡ Избранное (${favoriteIds.size})`;
+            favoritesFilter.setAttribute('aria-pressed', String(showingFavorites));
+            favoritesFilter.classList.toggle('active', showingFavorites);
+        }
+
+        function saveFavoriteIds() {
+            try {
+                localStorage.setItem(favoritesKey, JSON.stringify([...favoriteIds]));
+                    favoriteStatus.textContent = 'Избранное обновлено в этом браузере.';
+            } catch (error) {
+                console.error('Could not save favorites.', error);
+                favoriteStatus.textContent = 'Не удалось сохранить избранное в браузере.';
+            }
+        }
 
         async function fetchPins(query = '') {
             const grid = document.getElementById('grid');
@@ -65,17 +106,25 @@
 
         function renderGrid(pins) {
             const grid = document.getElementById('grid');
+            currentPins = pins;
             grid.replaceChildren();
+            updateFavoritesFilter();
 
-            if (pins.length === 0) {
+            const visiblePins = showingFavorites
+                ? pins.filter(pin => favoriteIds.has(pin.id))
+                : pins;
+
+            if (visiblePins.length === 0) {
                 const message = document.createElement('p');
                 message.className = 'grid-message';
-                message.textContent = 'По вашему запросу ничего не найдено.';
+                message.textContent = showingFavorites
+                    ? 'В избранном пока пусто. Сохраните понравившуюся идею.'
+                    : 'По вашему запросу ничего не найдено.';
                 grid.appendChild(message);
                 return;
             }
 
-            pins.forEach(pin => {
+            visiblePins.forEach(pin => {
                 const card = document.createElement('div');
                 card.className = 'pin-card';
                 const imageWrap = document.createElement('div');
@@ -106,13 +155,54 @@
 
                 const footer = document.createElement('div');
                 footer.className = 'pin-footer';
+                const details = document.createElement('div');
+                details.className = 'pin-details';
                 const title = document.createElement('div');
                 title.className = 'pin-title';
                 title.textContent = pin.title;
                 const category = document.createElement('div');
                 category.className = 'pin-category';
                 category.textContent = pin.tag;
-                footer.append(title, category);
+                details.append(title, category);
+
+                if (pin.source_url && pin.license_url) {
+                    const credit = document.createElement('div');
+                    credit.className = 'pin-credit';
+                    const sourceLink = document.createElement('a');
+                    sourceLink.href = pin.source_url;
+                    sourceLink.target = '_blank';
+                    sourceLink.rel = 'noopener noreferrer';
+                    sourceLink.textContent = `Фото: ${pin.creator}`;
+                    const licenseLink = document.createElement('a');
+                    licenseLink.href = pin.license_url;
+                    licenseLink.target = '_blank';
+                    licenseLink.rel = 'noopener noreferrer';
+                    licenseLink.textContent = pin.license;
+                    credit.append(sourceLink, document.createTextNode(' · '), licenseLink);
+                    details.appendChild(credit);
+                }
+
+                const isFavorite = favoriteIds.has(pin.id);
+                const saveButton = document.createElement('button');
+                saveButton.type = 'button';
+                saveButton.className = 'pin-save-btn';
+                saveButton.setAttribute('aria-pressed', String(isFavorite));
+                saveButton.setAttribute(
+                    'aria-label',
+                    isFavorite ? `Убрать из избранного: ${pin.title}` : `Сохранить: ${pin.title}`
+                );
+                saveButton.textContent = isFavorite ? '♥ Сохранено' : '♡ Сохранить';
+                saveButton.addEventListener('click', () => {
+                    if (favoriteIds.has(pin.id)) {
+                        favoriteIds.delete(pin.id);
+                    } else {
+                        favoriteIds.add(pin.id);
+                    }
+                    saveFavoriteIds();
+                    renderGrid(currentPins);
+                });
+
+                footer.append(details, saveButton);
 
                 card.append(imageWrap, footer);
                 grid.appendChild(card);
@@ -135,6 +225,28 @@
             fetchPins(tag);
         }
 
+        favoritesFilter.addEventListener('click', () => {
+            showingFavorites = !showingFavorites;
+            renderGrid(currentPins);
+        });
+
+        document.getElementById('randomPinButton').addEventListener('click', () => {
+            const availablePins = showingFavorites
+                ? currentPins.filter(pin => favoriteIds.has(pin.id))
+                : currentPins;
+            if (availablePins.length === 0) {
+                favoriteStatus.textContent = 'Нет идей для случайного выбора в текущей подборке.';
+                return;
+            }
+
+            const randomPin = availablePins[Math.floor(Math.random() * availablePins.length)];
+            showingFavorites = false;
+            document.getElementById('searchInput').value = randomPin.title;
+            document.querySelectorAll('.chip').forEach(chip => chip.classList.remove('active'));
+            fetchPins(randomPin.title);
+        });
+
+        updateFavoritesFilter();
         fetchPins();
     </script>
 </body>
