@@ -157,7 +157,14 @@ def register():
         else:
             error = None
 
-        message = None if error else "Регистрация пока не подключена: аккаунт не создан, данные не сохранены."
+        message = (
+            None
+            if error
+            else (
+                "Регистрация пока не подключена: аккаунт не создан, "
+                "данные не сохранены."
+            )
+        )
         return render_template(
             "register.html",
             error=error,
@@ -165,7 +172,9 @@ def register():
             username=username,
             email=email,
         )
-    return render_template("register.html", error=None, message=None, username="", email="")
+    return render_template(
+        "register.html", error=None, message=None, username="", email=""
+    )
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -178,7 +187,11 @@ def login():
         elif not password:
             error = "Введите пароль."
 
-        message = None if error else "Вход пока не подключён: в демоверсии нет учётных записей."
+        message = (
+            None
+            if error
+            else "Вход пока не подключён: в демоверсии нет учётных записей."
+        )
         return render_template("login.html", error=error, message=message, email=email)
     return render_template("login.html", error=None, message=None, email="")
 
@@ -193,7 +206,9 @@ def forgot_password():
             error = "Введите корректный адрес электронной почты."
         else:
             message = "Восстановление пароля пока не подключено: письмо не отправлено."
-    return render_template("forgot_password.html", error=error, message=message, email=email)
+    return render_template(
+        "forgot_password.html", error=error, message=message, email=email
+    )
 
 @app.route("/api/pins")
 def api_pins():

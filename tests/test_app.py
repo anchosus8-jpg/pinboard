@@ -28,7 +28,9 @@ class PinBoardTestCase(unittest.TestCase):
         self.assertEqual(pins[0]["title"], "Тёплый минимализм")
 
     def test_search_strips_leading_hashtag(self):
-        response = self.client.get("/api/pins?q=%23%D0%9F%D0%A0%D0%98%D0%A0%D0%9E%D0%94%D0%90")
+        response = self.client.get(
+            "/api/pins?q=%23%D0%9F%D0%A0%D0%98%D0%A0%D0%9E%D0%94%D0%90"
+        )
 
         self.assertEqual(response.status_code, 200)
         pins = response.get_json()
